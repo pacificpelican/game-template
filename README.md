@@ -9,7 +9,7 @@ This repository is a starting point for designing and building a browser-based g
 ## Project files
 
 - [`prompt.md`](prompt.md) — Instructions for the game-design task. Replace `*GAME_TITLE*` with the chosen title, add details about the planned game, and consult the standards before building.
-- [`spec/alta-redwood-standards-for-game-design-v2.md`](spec/alta-redwood-standards-for-game-design-v2.md) — Guidance for the intended architecture, controls, menus, settings, visual design, persistence, and exports.
+- [`spec/alta-redwood-standards-for-game-design-v2.md`](spec/alta-redwood-standards-for-game-design-v2.md) — Guidance for the intended architecture, controls, menus, settings, visual design, persistence, exports, and testing and audits.
 - `art/` — Optional location for project artwork. The prompt asks contributors to consult it if it exists.
 
 ## Getting started

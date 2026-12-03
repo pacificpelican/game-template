@@ -1,6 +1,6 @@
 # Alta Redwood Standards for Game Design (Second Edition)
 
-The Alta Redwood game engine specification—developed by **Daniel McKeown** across titles such as [*Coffee Craft*](https://github.com/pacificpelican/coffee-craft), [*Coyote Pack*](https://github.com/pacificpelican/coyote-pack), and [*Dog Walker Pro*](https://github.com/pacificpelican/dog-walker-pro)—establishes an authoritative framework for open-world, browser-based urban simulation games. Designed for seamless execution on both desktop web and mobile web viewports, this document outlines mandatory standards for system architecture, on-screen controller layouts, menu navigation, screenshot/PDF export pipelines, smartphone settings interfaces, visual art directives, and account management protocols.
+The Alta Redwood game engine specification—developed by **Daniel McKeown** across titles such as [*Coffee Craft*](https://github.com/pacificpelican/coffee-craft), [*Coyote Pack*](https://github.com/pacificpelican/coyote-pack), [*Dog Walker Pro*](https://github.com/pacificpelican/dog-walker-pro), and *Game 6* (a low-poly open-world city game)—establishes an authoritative framework for open-world, browser-based urban simulation games. Designed for seamless execution on both desktop web and mobile web viewports, this document outlines mandatory standards for system architecture, on-screen controller layouts, menu navigation, screenshot/PDF export pipelines, smartphone settings interfaces, visual art directives, and account management protocols.
 
 All Alta Redwood projects must link back to official studio resources at [Alta Redwood](https://altaredwood.work).
 
@@ -56,8 +56,27 @@ Alta Redwood titles incorporate dynamic NPC dialogue generation, animal behavior
 2.  **Cloud LLM Provider API**: When deployed to web hosts, `config.php` allows developers to specify endpoint URLs and API keys for major cloud LLM providers.
 3.  **Deterministic Fallback Logic**: If no AI API is configured or available, the engine seamlessly falls back to pre-programmed dialogue trees, static greeting tables, and rule-based state machines without interrupting gameplay.
 
+**Field notes from *Game 6*** (recommended patterns):
+
+*   **One client call, null means fallback**: Route every AI request through a single client (e.g., `ai.chat({ system, messages, json, max_tokens })`) that tries the PHP proxy, then a browser-direct local Ollama (works on static hosts when Ollama allows the origin via `OLLAMA_ORIGINS`), then returns `null`. Each call site owns a written fallback in `data/` JSON, so the game reads the same with or without AI. Tune the fallbacks with the prompts, or the tone jumps when AI drops out.
+*   **Label AI text**: Mark AI-written lines with a small, consistent `AI` tag wherever they appear (dialogue, texts, chat overlays).
+*   **Tone by style, not rating**: Keep one shared tone clause that call sites interpolate. Describe the style wanted plus explicit hard limits; rating labels ("family-friendly") make small models blander and get echoed into output. Don't describe the game to the model unless needed, clean structural sloppiness (preambles, numbering) in code, and review 5–10 samples per change. Keep a call-site inventory document.
+*   **Spend AI only when watched**: Request generated content only while a player can see it (e.g., inside a venue or with its stream app open), and cap cadence for background generators.
+*   **Agent apps**: An in-game AI agent that plays for the player (walks, rides, talks) must refuse out-of-world requests, yield instantly when the player moves or says stop, and show an "unavailable" screen when no capable model is configured.
+
+### Feature Modules & Interaction Registry
+*   **Fault-tolerant modules**: Load gameplay systems as independent feature modules from one ordered list (`init(G)`, optional `update(dt)`). A module that fails to load logs a warning and the game continues. Modules reach each other through a registry (`G.mods.<name>`) and a small event bus rather than direct imports.
+*   **Interaction registry**: Anything the player can use registers `{ pos, r, label, talk?, act?, talkLabel?, actLabel? }`. The nearest (facing-weighted) entry drives a prompt that shows the exact key for each available action, so new content gets controls and prompts for free.
+*   **Debug handle**: Expose the game state on `window` (e.g., `window.GAME_6`) for console inspection and browser automation.
+*   **Constant light count**: Keep optional real-time lights (e.g., player headlights) permanently in the scene at intensity 0 when unused, so toggling them never triggers shader recompiles.
+
 ### Modular World Layout & Extensibility
 To support future world-builder tools and user modifications, game world layouts—including street grids, traffic pattern probabilities, building placements (such as Craftsman bungalows, indie coffee stands, local taverns, and libraries containing single accessible volumes like Soseki Natsume's *Kusamakura* or *Hamlet* First Quarto)—must be defined in modular text or JSON configuration files.
+
+*   **Seeded city, pinned specials**: A world `seed` can generate the ordinary blocks while named places are a `specials` list that claims the nearest suitable generated building by coordinates (`near`), with style, interior, sign, hours and optional decorations such as a wall mural. This keeps hand-placed content stable while the city stays generated.
+*   **Saves store ids, not data**: Saves reference item, NPC, race and story-step ids, so content can be added safely but ids must never be renamed or removed. Map changes (seed, streets, specials) can strand saved positions.
+*   **Modding guide**: Ship a `MODDING.md` that documents every data schema, step-by-step recipes (add a building, NPC, item, race, app, interior, module), where the tuning constants live, and how to validate changes (JSON parse check, `node --check`, reload). Update it with every schema change.
+*   **Asset budget**: Keep large artwork lightweight (e.g., AVIF under ~200 KiB per mural or poster) so the city stays fast to load.
 
 ---
 
@@ -74,12 +93,26 @@ The control interface is divided into two ergonomic clusters positioned on the l
 ### Contextual Action Mappings Across Titles
 Buttons on the right cluster map to contextual interaction types across games, providing predictable usability while accommodating specific title mechanics:
 
-| Button Position | Keyboard Shortcut | *Coffee Craft* Action | *Coyote Pack* Action | *Dog Walker Pro* Action |
-| :--- | :--- | :--- | :--- | :--- |
-| **Top / Left Action** | `/` (Slash) | 💬 NPC Dialogue / Scooter Boost | 🐾 Paws: Interact / Socialize | `/` (Yellow): Start Dialogue / Bird Jobs |
-| **Right Action** | `.` (Period) | 👍 Pick Up / Interact / Affirmative | 🐺 Wild Canine: Hunt / Growl | `+` (Green): Pet Animal / Buy Coffee |
-| **Bottom Action** | `,` (Comma) | ⛔ Say No / Avoid / Yell / Stop | 🥩 Consume: Drink Water / Eat | `-` (Red): Hostile Physical/Verbal Act |
-| **Top / Select Action** | `'` (Apostrophe) | ▶️ Friendly Phrase / Power-slide / Sit | 🔘 Select / Confirm Action | `x` (Blue): Verbally Encourage Animal |
+| Button Position | Keyboard Shortcut | *Coffee Craft* Action | *Coyote Pack* Action | *Dog Walker Pro* Action | *Game 6* Action |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Top / Left Action** | `/` (Slash) | 💬 NPC Dialogue / Scooter Boost | 🐾 Paws: Interact / Socialize | `/` (Yellow): Start Dialogue / Bird Jobs | 💬 Talk (top; 💡 headlights while driving) |
+| **Right Action** | `.` (Period) | 👍 Pick Up / Interact / Affirmative | 🐺 Wild Canine: Hunt / Growl | `+` (Green): Pet Animal / Buy Coffee | 👍 Interact / Enter / Use Held Item (talk or honk while driving) |
+| **Bottom Action** | `,` (Comma) | ⛔ Say No / Avoid / Yell / Stop | 🥩 Consume: Drink Water / Eat | `-` (Red): Hostile Physical/Verbal Act | ⛔ Stop / Brake / Say No / Exit Vehicle |
+| **Top / Select Action** | `'` (Apostrophe) | ▶️ Friendly Phrase / Power-slide / Sit | 🔘 Select / Confirm Action | `x` (Blue): Verbally Encourage Animal | 🎒 Bag / Select Item (left) |
+
+*Layout note*: In *Game 6* the four buttons sit in a diamond: top `/`, right `.`, bottom `,`, left `'`. New titles should name positions unambiguously (top, right, bottom, left) in their Controls tab and README.
+
+### Context-Sensitive Buttons & Automatic Systems
+*   **Swap the face, not just the function**: When a mode changes a button's meaning (e.g., driving turns *Talk* into a *Headlights* switch), the button's icon and `aria-label` change with it and revert when the mode ends.
+*   **Never strand an action**: If a mode takes over a button, any action it displaces moves to another button and the nearby-interaction prompt shows the new key (e.g., talk-only targets move to `.` while driving), rather than becoming unreachable or randomly winning over the mode.
+*   **Automatic by default, overridable, reset on entry**: Convenience systems (headlights in the dark or rain) act automatically; the player can override them, and the override resets to automatic on the next entry (like modern cars' auto lights).
+*   **Keep controls documentation in sync**: Any mapping change updates both the in-game Controls tab and the README's controls section.
+
+### Small-Screen Robustness
+*   The on-screen controller never scales with camera zoom or pinch.
+*   Respect safe-area insets and provide a landscape controller size.
+*   Check individual HUD elements against the viewport edges at narrow widths (e.g., 390 px portrait): a page with no document-level overflow can still clip a Pause button off-screen.
+*   The in-game phone may dock beside the scene on desktop and turn translucent on mobile so the world stays visible while typing.
 
 ### Auxiliary Controls & Audio Toggles
 Positioned adjacent to the controller clusters on the right side:
@@ -114,6 +147,7 @@ When the user triggers the **Screenshot** button from the Pause menu (or via inv
 *   *Example (Coffee Craft)*: `Coffee Craft by Daniel McKeown https://altaredwood.work -- 2026-11-01 14:00:00`
 *   *Example (Coyote Pack)*: `Coyote Pack by Daniel McKeown https://altaredwood.work -- 2026-11-01 14:00:00`
 *   *Example (Dog Walker Pro)*: `Dog Walker Pro created by Daniel McKeown https://altaredwood.work -- 2026-11-01 14:00:00`
+*   **Single Source of Truth**: Define the game name, credit name, credit URL and watermark template once as shared constants (e.g., `GAME_NAME`, `CREDIT_NAME`, `CREDIT_URL`, `WATERMARK()` in `core.js`) and reuse them in the watermark, PDF footer and Credits tab so attribution can never drift between surfaces.
 *   **Save Behavior**: On desktop, **Save** downloads the watermarked image file. On mobile devices, **Save** first attempts to share that same image file through the system share sheet, so the player can choose where to send or save it. Do not select mobile behavior based only on viewport width.
 *   **Mobile Compatibility and Fallback**: Prepare the image file before the button is pressed, then use the Web Share API directly from the user's action when file sharing is supported (checking `navigator.canShare` with the file). If file sharing is unavailable or fails, notify the player and offer a download instead. If the player cancels the share sheet, leave the preview open without treating cancellation as an error or starting a download.
 
@@ -189,13 +223,34 @@ Player identity and progress persistence are managed through a standardized acco
 ### Progress Persistence & State Restoration
 *   **State Saving**: Game state—including player coordinates, bank balances, inventory items, active dog-walking tasks, or coyote pack cohesion levels—is serialized and saved to the active backend storage driver (SQLite or MySQL).
 *   **State Loading**: Authenticated users can retrieve saved states upon logging in from any browser session.
+*   **Separate Slots & Offline Copies**: Keep guest and account saves in separate slots so logging in or out never overwrites the other. Keep a browser copy of server saves and choose the newer of the offline copy and the server save when loading, so a dropped connection doesn't lose progress. Accept older save formats.
+*   **Flat-File Safety**: When the PHP backend falls back to a flat-file store, write it as a `.php` file that begins with a denial guard, and deny web access to runtime data directories.
+*   **Static-Mode Accounts**: Without PHP, accounts live only in that browser (salted hashes). Treat them as convenience profiles, not production authentication, and say so in the docs.
 
 ### Account Deletion & Data Purge Protocol
 Every Alta Redwood game must include an unrecoverable **Account Deletion** feature to ensure user privacy and compliance:
 1.  **Deletion Trigger**: Located in Settings > Account when a user is actively logged in.
 2.  **Confirmation Warning**: Selecting deletion triggers a mandatory warning modal: *"Warning: This action will permanently erase your account, profile stats, and all saved game progress. This operation cannot be undone."*
-3.  **Data Purge Execution**: Upon user confirmation, the PHP backend executes a complete purge of the user's record and save tables from SQLite/MySQL, logs the user out, and resets the game state to default.
+3.  **Data Purge Execution**: Upon user confirmation, the PHP backend executes a complete purge of the user's record and save tables from SQLite/MySQL, logs the user out, and resets the game state to default. Remove the user record and the save in the same storage operation so a failure can't leave an orphaned save.
+
+---
+
+## 8. Testing, Audits & Project Documentation
+
+*Added from Game 6 practice.*
+
+### Automated Tests
+*   **Dependency-light suites**: `npm test` runs front-end checks on Node's built-in test runner (module graph, JSON data, routes, save logic; no browser or WebGL needed) plus a small dependency-free PHP runner that uses temporary storage, never the configured database.
+*   **Browser playthroughs**: Playwright tests drive real flows (e.g., a robotaxi ride with fare, a music app playback with mocked AI) using fresh contexts and only local assets, so no server, account or AI provider is required.
+*   **Hidden-tab automation**: Embedded or background browser tabs may not fire `requestAnimationFrame`; automated tests should install a `setTimeout`-based override in an init script.
+
+### Audits & Living Documents
+*   **Dated audits with provenance**: Playthrough, mobile and waypoint audits record the date, tested commit, platform and method, separate direct observations from source-backed analysis, and state their limits (e.g., desktop viewport emulation is not a real-device test).
+*   **Status vocabulary**: Track known limitations as *Observed*, *Not observed*, *Current limitation*, or *Intentional tradeoff*, and move the list out of the README into its own archive as it grows.
+*   **Developer references**: Alongside the README, keep an API contract document (endpoints, storage, configuration) and an AI content guide (call-site inventory, tone levers, testing a tone change).
 
 ---
 
 *This document serves as the official Second Edition specification for game development at Alta Redwood. For technical updates and portfolio inquiries, visit [Alta Redwood](https://altaredwood.work).*
+
+*Revision (December 2026): added field-tested patterns from Game 6: AI client and tone practices, feature modules and the interaction registry, seeded worlds with pinned specials, context-sensitive buttons, small-screen checks, attribution constants, save-slot handling, and Section 8 (testing and audits).*
