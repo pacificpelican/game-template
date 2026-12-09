@@ -9,7 +9,7 @@ This repository is a starting point for designing and building a browser-based g
 ## Project files
 
 - [`prompt.md`](prompt.md) — Instructions for the game-design task. Replace `*GAME_TITLE*` with the chosen title, add details about the planned game, and consult the standards before building.
-- [`spec/alta-redwood-standards-for-game-design-v2.md`](spec/alta-redwood-standards-for-game-design-v2.md) — Guidance for the intended architecture, controls, menus, settings, visual design, persistence, exports, and testing and audits.
+- [`spec/alta-redwood-standards-for-game-design-v3.md`](spec/alta-redwood-standards-for-game-design-v3.md) — Current game-design standards, including lessons from Coffee Craft Racing, Dinosaurs & Friends Zoo, and SF3AM. The [v2 edition](spec/alta-redwood-standards-for-game-design-v2.md) remains available as an archive.
 - `art/` — Optional location for project artwork. The prompt asks contributors to consult it if it exists.
 
 ## Getting started
